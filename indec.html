@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>時間計算 - 時刻から合計時間を算出</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="時間計算" />
+  <meta name="theme-color" content="#0a66c2" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#10141a" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230a66c2'/%3E%3Ccircle cx='90' cy='90' r='52' fill='none' stroke='white' stroke-opacity='.3' stroke-width='12'/%3E%3Cpath d='M90 38 A52 52 0 1 1 53.2 126.8' fill='none' stroke='white' stroke-width='12' stroke-linecap='round'/%3E%3Cline x1='90' y1='90' x2='90' y2='58' stroke='white' stroke-width='9' stroke-linecap='round'/%3E%3Cline x1='90' y1='90' x2='72' y2='108' stroke='white' stroke-width='9' stroke-linecap='round'/%3E%3Ccircle cx='90' cy='90' r='7' fill='white'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f2f5f8; --card: #fff; --sub: #f6f8fa; --bd: #dce2ea;
+      --tx: #18202c; --mt: #606e82; --ac: #0a66c2; --at: #fff;
+      --wn: #c96f0a; --wnb: rgba(201,111,10,.14); --er: #c92a2a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #10141a; --card: #1a2029; --sub: #141920; --bd: #2b3442;
+        --tx: #ebf0f5; --mt: #94a3b8; --ac: #3694f2; --at: #0c121a;
+        --wn: #f59f3b; --wnb: rgba(245,159,59,.16); --er: #f06565;
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--tx); font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; line-height: 1.45; }
+    .wrap { max-width: 500px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); display: grid; gap: 12px; }
+    .num { font-variant-numeric: tabular-nums; }
+    .hide { display: none !important; }
+    .card { background: var(--card); border: 1px solid var(--bd); border-radius: 16px; padding: 16px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    h1 { margin: 0; font-size: 21px; }
+    .sub { margin: 2px 0 0; font-size: 12px; color: var(--mt); }
+    button, input, select { font: inherit; color: var(--tx); }
+    button { cursor: pointer; transition: opacity .15s, transform .1s; }
+    button:active { transform: scale(.97); }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .chip { min-height: 36px; padding: 0 11px; border-radius: 9px; border: 1px solid var(--bd); background: var(--card); font-size: 12px; font-weight: 600; }
+    .total { font-size: 38px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; margin-top: 4px; }
+    .total span { font-size: 16px; font-weight: 500; color: var(--mt); margin: 0 3px; }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; border-top: 1px solid var(--bd); padding-top: 12px; margin-top: 12px; }
+    .metrics small { display: block; font-size: 11px; color: var(--mt); }
+    .metrics b { font-size: 15px; }
+    .track { position: relative; height: 13px; border-radius: 99px; background: var(--sub); border: 1px solid var(--bd); overflow: hidden; margin-top: 6px; }
+    .seg { position: absolute; top: 0; bottom: 0; background: var(--ac); }
+    .seg.next { background: var(--wn); }
+    .axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--mt); margin-top: 4px; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+    .btn { min-height: 44px; border-radius: 12px; border: 1px solid var(--bd); background: var(--sub); font-size: 14px; font-weight: 600; }
+    .btn.pri { background: var(--ac); color: var(--at); border-color: var(--ac); }
+    .btn.add { width: 100%; background: var(--card); border-style: dashed; }
+    .tgrid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; margin-top: 10px; }
+    input[type="time"], input[type="number"], select { min-height: 44px; padding: 0 10px; border-radius: 11px; border: 1px solid var(--bd); background: var(--sub); font-size: 16px; font-weight: 600; width: 100%; }
+    input[type="number"] { min-height: 36px; width: 64px; text-align: right; }
+    select { min-height: 36px; font-size: 13px; width: auto; }
+    .lbl { width: 100%; min-width: 0; border: 0; background: transparent; font-size: 15px; font-weight: 600; padding: 2px 4px; }
+    .badge { width: 22px; height: 22px; border-radius: 99px; background: var(--sub); border: 1px solid var(--bd); font-size: 12px; font-weight: 700; display: grid; place-items: center; color: var(--mt); flex-shrink: 0; }
+    .now { border: 0; background: transparent; color: var(--ac); font-size: 12px; font-weight: 600; padding: 2px 4px; }
+    .del { border: 0; background: transparent; color: var(--mt); font-size: 16px; padding: 2px 6px; }
+    .brk { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; border-top: 1px solid var(--bd); margin-top: 10px; padding-top: 10px; }
+    .pbtn { min-height: 34px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--bd); background: var(--sub); font-size: 12px; font-weight: 600; color: var(--mt); }
+    .pbtn.on { background: var(--ac); color: var(--at); border-color: var(--ac); }
+    .overnight { padding: 2px 6px; border-radius: 6px; background: var(--wnb); color: var(--wn); font-size: 11px; font-weight: 700; margin-right: 4px; }
+    .err { color: var(--er); font-size: 12px; margin: 6px 0 0; }
+    .warn { color: var(--wn); }
+    .hitem { border: 1px solid var(--bd); background: var(--sub); border-radius: 11px; padding: 10px 12px; margin-top: 8px; }
+    .toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--tx); color: var(--bg); padding: 9px 16px; border-radius: 99px; font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s; white-space: nowrap; }
+    .toast.on { opacity: 1; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div>
+        <h1>時間計算</h1>
+        <p class="sub">開始・終了時刻から合計時間を自動算出</p>
+      </div>
+      <div class="row">
+        <button id="bSet" class="chip" type="button">設定</button>
+        <button id="bRst" class="chip" type="button" style="color:var(--mt)">リセット</button>
+      </div>
+    </header>
+
+    <section id="pSet" class="card hide" style="display:grid;gap:10px">
+      <label class="row" style="font-size:13px;font-weight:600">
+        <span>終了が開始より早い場合、翌日扱い</span>
+        <input id="oNext" type="checkbox" checked style="width:20px;height:20px;accent-color:var(--ac)" />
+      </label>
+      <div class="row" style="border-top:1px solid var(--bd);padding-top:10px">
+        <span style="font-size:13px;font-weight:600">合計の丸め</span>
+        <div class="row">
+          <select id="oUnit"><option value="1">なし</option><option value="5">5分</option><option value="10">10分</option><option value="15">15分</option><option value="30">30分</option></select>
+          <select id="oMode"><option value="floor">切捨</option><option value="round">四捨五入</option><option value="ceil">切上</option></select>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="align-items:flex-start">
+        <div>
+          <div style="font-size:12px;font-weight:600;color:var(--mt)">合計時間</div>
+          <div id="tMain" class="total num">8<span>時間</span>00<span>分</span></div>
+          <div id="tRaw" class="sub num hide"></div>
+        </div>
+        <span id="tCnt" class="chip num" style="min-height:28px;color:var(--mt)">1 / 1件</span>
+      </div>
+      <div class="metrics num">
+        <div><small>10進数</small><b id="tDec">8.00 h</b></div>
+        <div><small>総分数</small><b id="tMin">480 分</b></div>
+        <div><small>休憩合計</small><b id="tBrk">60 分</b></div>
+      </div>
+      <div style="margin-top:12px">
+        <div class="row" style="font-size:11px;color:var(--mt)"><span>24時間タイムライン</span><span id="tLeg"></span></div>
+        <div id="tBar" class="track"></div>
+        <div class="axis num"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+      </div>
+      <div class="actions">
+        <button id="bCopy" class="btn" type="button">結果をコピー</button>
+        <button id="bSave" class="btn pri" type="button">履歴に保存</button>
+      </div>
+    </section>
+
+    <div id="list" style="display:grid;gap:10px"></div>
+    <button id="bAdd" class="btn add" type="button">＋ 時間帯を追加</button>
+
+    <section class="card" style="padding:12px 16px">
+      <button id="bHist" class="row" type="button" style="width:100%;border:0;background:transparent;padding:2px 0;font-weight:700;font-size:14px">
+        <span>保存した履歴 <small id="hCnt" class="num" style="color:var(--mt);font-weight:500">0件</small></span>
+        <span id="hSum" class="num" style="font-size:12px;color:var(--mt)"></span>
+      </button>
+      <div id="pHist" class="hide">
+        <div id="hList"></div>
+        <div id="hFoot" class="hide" style="text-align:right;margin-top:8px">
+          <button id="bClr" type="button" style="border:0;background:transparent;color:var(--er);font-size:12px;font-weight:600">履歴をすべて削除</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status"></div>
+
+  <script>
+  (() => {
+    const KS = 'tc_s1', KH = 'tc_h1', P = [0, 15, 30, 45, 60];
+    let seq = 1, tt = null, hist = [];
+    let st = { overnight: true, unit: 1, mode: 'floor', entries: [{ id: seq++, label: '', start: '09:00', end: '18:00', brk: 60 }] };
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const hm = (m) => `${Math.floor(Math.max(0, m) / 60)}時間 ${String(Math.round(Math.max(0, m)) % 60).padStart(2, '0')}分`;
+    const toMin = (s) => { if (!/^\d{2}:\d{2}$/.test(s || '')) return null; const [h, m] = s.split(':').map(Number); return h < 24 && m < 60 ? h * 60 + m : null; };
+    const nowStr = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+    const roundM = (m, u, mode) => u <= 1 ? m : (mode === 'ceil' ? Math.ceil(m / u) : mode === 'round' ? Math.round(m / u) : Math.floor(m / u)) * u;
+    const toast = (msg) => { const el = $('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), 1800); };
+
+    try {
+      const s = JSON.parse(localStorage.getItem(KS) || 'null');
+      if (s && Array.isArray(s.entries) && s.entries.length) {
+        st = { overnight: s.overnight !== false, unit: Number(s.unit) || 1, mode: s.mode || 'floor', entries: s.entries.map((e) => ({ id: seq++, label: e.label || '', start: e.start || '', end: e.end || '', brk: Math.max(0, Number(e.brk) || 0) })) };
+      }
+      const h = JSON.parse(localStorage.getItem(KH) || '[]');
+      if (Array.isArray(h)) hist = h;
+    } catch (_) {}
+
+    const save = () => { try { localStorage.setItem(KS, JSON.stringify({ overnight: st.overnight, unit: st.unit, mode: st.mode, entries: st.entries.map(({ label, start, end, brk }) => ({ label, start, end, brk })) })); } catch (_) {} };
+    const evalE = (e) => {
+      const s = toMin(e.start), en = toMin(e.end), b = Math.max(0, Math.floor(Number(e.brk) || 0));
+      if (s === null || en === null) return { st: 'inc', gross: 0, net: 0, b, next: false, s, en };
+      let g = en - s, next = false;
+      if (g < 0) { if (!st.overnight) return { st: 'ord', gross: 0, net: 0, b, next: false, s, en }; g += 1440; next = true; }
+      return g - b < 0 ? { st: 'ovr', gross: g, net: 0, b, next, s, en } : { st: 'ok', gross: g, net: g - b, b, next, s, en };
+    };
+
+    const calc = () => {
+      let raw = 0, brk = 0, cnt = 0, hasN = false; const segs = [];
+      const evs = st.entries.map((e) => {
+        const ev = evalE(e);
+        if (ev.st === 'ok') {
+          raw += ev.net; brk += ev.b; cnt++; if (ev.next) hasN = true;
+          if (ev.gross > 0) ev.next ? segs.push([ev.s, 1440, 0], [0, ev.en, 1]) : segs.push([ev.s, ev.en, 0]);
+        }
+        return ev;
+      });
+      return { evs, raw, tot: roundM(raw, st.unit, st.mode), brk, cnt, hasN, segs };
+    };
+
+    const update = () => {
+      const t = calc();
+      st.entries.forEach((e, i) => {
+        const c = document.querySelector(`[data-id="${e.id}"]`); if (!c) return;
+        const ev = t.evs[i], sub = c.querySelector('[data-r="sub"]'), msg = c.querySelector('[data-r="msg"]');
+        if (ev.st === 'inc') { sub.innerHTML = '<span style="color:var(--mt)">—</span>'; msg.classList.add('hide'); }
+        else if (ev.st === 'ord') { sub.innerHTML = '<span style="color:var(--er)">エラー</span>'; msg.textContent = '終了時刻が開始時刻より前です'; msg.classList.remove('hide'); }
+        else if (ev.st === 'ovr') { sub.innerHTML = '<span class="warn">要確認</span>'; msg.textContent = `休憩が経過時間（${hm(ev.gross)}）を超えています`; msg.classList.remove('hide'); }
+        else { sub.innerHTML = `${ev.next ? '<span class="overnight">翌日</span>' : ''}<span class="num">${hm(ev.net)}</span>`; msg.classList.add('hide'); }
+        c.querySelectorAll('[data-p]').forEach((b) => b.classList.toggle('on', Number(b.dataset.p) === e.brk));
+      });
+      $('tMain').innerHTML = `${Math.floor(t.tot / 60)}<span>時間</span>${String(t.tot % 60).padStart(2, '0')}<span>分</span>`;
+      const rawEl = $('tRaw');
+      if (st.unit > 1 && t.tot !== t.raw) { rawEl.textContent = `丸め前: ${hm(t.raw)}`; rawEl.classList.remove('hide'); } else rawEl.classList.add('hide');
+      $('tCnt').textContent = `${t.cnt} / ${st.entries.length}件`;
+      $('tDec').textContent = `${(t.tot / 60).toFixed(2)} h`;
+      $('tMin').textContent = `${t.tot} 分`;
+      $('tBrk').textContent = `${t.brk} 分`;
+      $('tBar').innerHTML = t.segs.map(([a, b, n]) => `<div class="seg${n ? ' next' : ''}" style="left:${(a / 1440 * 100).toFixed(2)}%;width:${Math.max(.8, (b - a) / 1440 * 100).toFixed(2)}%"></div>`).join('');
+      $('tLeg').textContent = t.hasN ? '翌日分を別色表示' : '';
+      save();
+      return t;
+    };
+
+    const render = () => {
+      const canDel = st.entries.length > 1;
+      $('list').innerHTML = st.entries.map((e, i) => `
+        <section class="card" data-id="${e.id}">
+          <div class="row">
+            <div class="row" style="flex:1;min-width:0">
+              <span class="badge num">${i + 1}</span>
+              <input class="lbl" data-f="label" value="${esc(e.label)}" placeholder="ラベル（任意）" />
+            </div>
+            <div class="row" style="flex-shrink:0">
+              <b data-r="sub" style="font-size:13px"></b>
+              ${canDel ? '<button class="del" data-a="del" type="button" aria-label="削除">×</button>' : ''}
+            </div>
+          </div>
+          <div class="tgrid">
+            <div>
+              <div class="row" style="font-size:12px;color:var(--mt)"><span>開始</span><button class="now" data-a="ns" type="button">今</button></div>
+              <input type="time" class="num" data-f="start" value="${esc(e.start)}" />
+            </div>
+            <span style="padding-top:18px;color:var(--mt)">→</span>
+            <div>
+              <div class="row" style="font-size:12px;color:var(--mt)"><span>終了</span><button class="now" data-a="ne" type="button">今</button></div>
+              <input type="time" class="num" data-f="end" value="${esc(e.end)}" />
+            </div>
+          </div>
+          <div class="brk">
+            <span style="font-size:12px;color:var(--mt)">休憩（分）</span>
+            <div class="row" style="flex-wrap:wrap;gap:5px">
+              ${P.map((p) => `<button class="pbtn num" data-p="${p}" type="button">${p}</button>`).join('')}
+              <input type="number" class="num" data-f="brk" min="0" max="1440" inputmode="numeric" value="${e.brk}" />
+            </div>
+          </div>
+          <p class="err hide" data-r="msg"></p>
+        </section>`).join('');
+      update();
+    };
+
+    const renderHist = () => {
+      $('hCnt').textContent = `${hist.length}件`;
+      const sum = hist.reduce((a, x) => a + (Number(x.tot) || 0), 0);
+      $('hSum').textContent = hist.length ? `累計 ${hm(sum)}` : '';
+      $('hFoot').classList.toggle('hide', !hist.length);
+      $('hList').innerHTML = hist.length ? hist.map((x, i) => `
+        <div class="hitem">
+          <div class="row">
+            <div>
+              <div class="sub num">${esc(x.at)}</div>
+              <b class="num">${hm(x.tot)} <small style="color:var(--mt);font-weight:400">(${(x.tot / 60).toFixed(2)}h)</small></b>
+            </div>
+            <div class="row">
+              <button class="chip" style="min-height:30px" data-ha="load" data-hi="${i}" type="button">復元</button>
+              <button class="del" style="font-size:12px" data-ha="del" data-hi="${i}" type="button">削除</button>
+            </div>
+          </div>
+          <div class="sub" style="margin-top:4px">${esc(x.sum)}</div>
+        </div>`).join('') : '<p class="sub" style="text-align:center;padding:12px 0">まだ保存された履歴はありません</p>';
+    };
+
+    $('list').addEventListener('input', (ev) => {
+      const c = ev.target.closest('[data-id]'); if (!c) return;
+      const e = st.entries.find((x) => x.id === Number(c.dataset.id)), f = ev.target.dataset.f;
+      if (!e || !f) return;
+      e[f] = f === 'brk' ? Math.max(0, Math.min(1440, Math.floor(Number(ev.target.value) || 0))) : ev.target.value;
+      update();
+    });
+    $('list').addEventListener('click', (ev) => {
+      const c = ev.target.closest('[data-id]'); if (!c) return;
+      const e = st.entries.find((x) => x.id === Number(c.dataset.id)); if (!e) return;
+      if (ev.target.dataset.p !== undefined) { e.brk = Number(ev.target.dataset.p); c.querySelector('[data-f="brk"]').value = e.brk; update(); return; }
+      const a = ev.target.dataset.a;
+      if (a === 'del' && st.entries.length > 1) { st.entries = st.entries.filter((x) => x.id !== e.id); render(); }
+      else if (a === 'ns') { e.start = nowStr(); c.querySelector('[data-f="start"]').value = e.start; update(); }
+      else if (a === 'ne') { e.end = nowStr(); c.querySelector('[data-f="end"]').value = e.end; update(); }
+    });
+    $('bAdd').onclick = () => { const l = st.entries[st.entries.length - 1]; st.entries.push({ id: seq++, label: '', start: l && l.end || '', end: '', brk: 0 }); render(); };
+    $('bRst').onclick = () => { st.entries = [{ id: seq++, label: '', start: '', end: '', brk: 0 }]; render(); toast('リセットしました'); };
+    $('bSet').onclick = () => $('pSet').classList.toggle('hide');
+    $('bHist').onclick = () => $('pHist').classList.toggle('hide');
+    $('oNext').onchange = (ev) => { st.overnight = ev.target.checked; update(); };
+    $('oUnit').onchange = (ev) => { st.unit = Number(ev.target.value); update(); };
+    $('oMode').onchange = (ev) => { st.mode = ev.target.value; update(); };
+    $('bCopy').onclick = () => {
+      const t = calc(); if (!t.cnt) return toast('計算できる時間帯がありません');
+      const d = new Date(), ds = `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+      const lines = st.entries.map((e, i) => t.evs[i].st === 'ok' ? `${e.label ? e.label + ': ' : ''}${e.start}〜${t.evs[i].next ? '翌日' : ''}${e.end}${t.evs[i].b ? `（休憩${t.evs[i].b}分）` : ''} = ${hm(t.evs[i].net)}` : '').filter(Boolean);
+      const txt = [`【時間計算 ${ds}】`, ...lines, `合計: ${hm(t.tot)}（${(t.tot / 60).toFixed(2)}h / ${t.tot}分）`].join('\n');
+      (navigator.clipboard?.writeText(txt) || Promise.reject()).then(() => toast('コピーしました')).catch(() => {
+        const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('コピーしました'); } catch (_) { toast('コピー失敗'); } ta.remove();
+      });
+    };
+    $('bSave').onclick = () => {
+      const t = calc(); if (!t.cnt) return toast('保存できる時間帯がありません');
+      const d = new Date(), at = `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${nowStr()}`;
+      const sum = st.entries.map((e, i) => t.evs[i].st === 'ok' ? `${e.label ? e.label + ' ' : ''}${e.start}–${e.end}${t.evs[i].b ? `(休${t.evs[i].b}m)` : ''}` : '').filter(Boolean).join(' / ');
+      hist.unshift({ at, tot: t.tot, sum, entries: st.entries.map(({ label, start, end, brk }) => ({ label, start, end, brk })) });
+      hist = hist.slice(0, 50);
+      try { localStorage.setItem(KH, JSON.stringify(hist)); } catch (_) {}
+      renderHist(); $('pHist').classList.remove('hide'); toast('履歴に保存しました');
+    };
+    $('hList').onclick = (ev) => {
+      const a = ev.target.dataset.ha, i = Number(ev.target.dataset.hi); if (!a) return;
+      if (a === 'del') { hist.splice(i, 1); try { localStorage.setItem(KH, JSON.stringify(hist)); } catch (_) {} renderHist(); toast('削除しました'); }
+      else if (a === 'load' && hist[i]?.entries?.length) { st.entries = hist[i].entries.map((x) => ({ id: seq++, label: x.label || '', start: x.start || '', end: x.end || '', brk: Number(x.brk) || 0 })); render(); toast('復元しました'); }
+    };
+    $('bClr').onclick = () => { hist = []; try { localStorage.setItem(KH, '[]'); } catch (_) {} renderHist(); toast('履歴を削除しました'); };
+
+    $('oNext').checked = st.overnight; $('oUnit').value = String(st.unit); $('oMode').value = st.mode;
+    render(); renderHist();
+  })();
+  </script>
+</body>
+</html>
